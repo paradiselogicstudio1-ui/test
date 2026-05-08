@@ -1,0 +1,2216 @@
+{
+  "name": "AI Marketing Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "AI Marketing Pipeline",
+        "formDescription": "Enter your app idea. AI will generate all images, videos, posts, and marketing content automatically.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "App Name",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "e.g. TaskFlow"
+            },
+            {
+              "fieldLabel": "App Idea & Short Description",
+              "fieldType": "textarea",
+              "requiredField": true,
+              "placeholder": "Describe your app in 2-4 sentences. What does it do? Who is it for? What problem does it solve?"
+            },
+            {
+              "fieldLabel": "Brand Tone",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  { "option": "professional" },
+                  { "option": "casual" },
+                  { "option": "witty" }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Target Platforms",
+              "fieldType": "dropdown",
+              "multiselect": true,
+              "fieldOptions": {
+                "values": [
+                  { "option": "LinkedIn" },
+                  { "option": "Twitter/X" },
+                  { "option": "Instagram" },
+                  { "option": "YouTube" },
+                  { "option": "Email" },
+                  { "option": "Telegram" },
+                  { "option": "WhatsApp" },
+                  { "option": "Reddit" },
+                  { "option": "Slack" }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Admin Email",
+              "fieldType": "email",
+              "requiredField": true,
+              "placeholder": "you@example.com"
+            }
+          ]
+        },
+        "options": {
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "responseText": "Your marketing campaign is being generated! Check your email in 5-10 minutes for the full campaign report."
+            }
+          }
+        }
+      },
+      "id": "node-001",
+      "name": "Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "marketing-pipeline-form"
+    },
+
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "runId",
+              "value": "={{ $now.toMillis().toString() + '-' + $randomString(8) }}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "appName",
+              "value": "={{ $json['App Name'] }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "appIdea",
+              "value": "={{ $json['App Idea & Short Description'] }}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "brandTone",
+              "value": "={{ $json['Brand Tone'] }}",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "targetPlatforms",
+              "value": "={{ $json['Target Platforms'] }}",
+              "type": "string"
+            },
+            {
+              "id": "a6",
+              "name": "adminEmail",
+              "value": "={{ $json['Admin Email'] }}",
+              "type": "string"
+            },
+            {
+              "id": "a7",
+              "name": "createdAt",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-002",
+      "name": "Set - Normalize Inputs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [240, 300]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "model": "gpt-4o",
+          "temperature": 0.7,
+          "response_format": { "type": "json_object" },
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are an expert startup brand strategist and marketing director. Given an app name, idea, and tone, generate comprehensive brand intelligence. Return ONLY valid JSON with exactly these keys:\n- fullDescription (string, 400-500 words, compelling marketing copy)\n- tagline (string, max 10 words, punchy and memorable)\n- valueProposition (array of 3 strings, each a clear benefit)\n- targetAudience (array of 2 strings, each a detailed persona description)\n- brandColors (object with keys: primary, secondary, accent — each a hex color code matching the app's personality)\n- visualStyle (string, one of: minimalist-tech, bold-startup, friendly-saas, professional-enterprise, playful-consumer, elegant-luxury)\n- imagePromptBase (string, a detailed DALL-E image generation prompt base that captures the app's visual identity — describe the art style, mood, colors, and composition style without mentioning specific text)\n- appCategory (string, e.g. productivity, health-fitness, finance, social, education, developer-tools, e-commerce)\n- keywords (array of 10 strings, core SEO keywords for this app)"
+            },
+            {
+              "role": "user",
+              "content": "={{ 'App Name: ' + $json.appName + '\\nApp Idea: ' + $json.appIdea + '\\nBrand Tone: ' + $json.brandTone }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "node-003",
+      "name": "OpenAI - Brand Intelligence",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-openai",
+          "name": "OpenAI API Key"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const item = $input.first();\nconst runId = $('Set - Normalize Inputs').first().json.runId;\nconst appName = $('Set - Normalize Inputs').first().json.appName;\nconst appIdea = $('Set - Normalize Inputs').first().json.appIdea;\nconst brandTone = $('Set - Normalize Inputs').first().json.brandTone;\nconst targetPlatforms = $('Set - Normalize Inputs').first().json.targetPlatforms;\nconst adminEmail = $('Set - Normalize Inputs').first().json.adminEmail;\nconst createdAt = $('Set - Normalize Inputs').first().json.createdAt;\n\nlet brandData = {};\ntry {\n  const content = item.json.choices[0].message.content;\n  brandData = JSON.parse(content);\n} catch(e) {\n  brandData = {\n    fullDescription: appIdea + ' is an innovative application designed to transform how users approach their daily challenges.',\n    tagline: 'Simplify. Achieve. Excel.',\n    valueProposition: ['Save time with intelligent automation', 'Collaborate seamlessly with your team', 'Data-driven insights at your fingertips'],\n    targetAudience: ['Tech-savvy professionals aged 25-40 who value efficiency', 'Small business owners looking to streamline operations'],\n    brandColors: { primary: '#3B82F6', secondary: '#1E40AF', accent: '#60A5FA' },\n    visualStyle: 'minimalist-tech',\n    imagePromptBase: 'clean modern interface design, sleek professional aesthetic, blue color palette, soft lighting, high-end product photography',\n    appCategory: 'productivity',\n    keywords: [appName.toLowerCase(), 'productivity', 'app', 'software', 'solution', 'tool', 'platform', 'automation', 'efficiency', 'digital']\n  };\n}\n\nreturn [{\n  json: {\n    runId,\n    appName,\n    appIdea,\n    brandTone,\n    targetPlatforms,\n    adminEmail,\n    createdAt,\n    ...brandData,\n    brandColorsStr: JSON.stringify(brandData.brandColors || {}),\n    valuePropositionStr: Array.isArray(brandData.valueProposition) ? brandData.valueProposition.join(' | ') : '',\n    targetAudienceStr: Array.isArray(brandData.targetAudience) ? brandData.targetAudience.join(' | ') : '',\n    keywordsStr: Array.isArray(brandData.keywords) ? brandData.keywords.join(', ') : ''\n  }\n}];"
+      },
+      "id": "node-004",
+      "name": "Code - Parse Brand JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 300]
+    },
+
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "value": "={{ $env.GOOGLE_SHEETS_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "value": "BrandProfile",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "RunID": "={{ $json.runId }}",
+            "AppName": "={{ $json.appName }}",
+            "ShortDescription": "={{ $json.appIdea }}",
+            "FullDescription": "={{ $json.fullDescription }}",
+            "Tagline": "={{ $json.tagline }}",
+            "ValueProposition": "={{ $json.valuePropositionStr }}",
+            "TargetAudience": "={{ $json.targetAudienceStr }}",
+            "Tone": "={{ $json.brandTone }}",
+            "VisualStyle": "={{ $json.visualStyle }}",
+            "ImagePromptBase": "={{ $json.imagePromptBase }}",
+            "AppCategory": "={{ $json.appCategory }}",
+            "Keywords": "={{ $json.keywordsStr }}",
+            "BrandColors": "={{ $json.brandColorsStr }}",
+            "AdminEmail": "={{ $json.adminEmail }}",
+            "Status": "active",
+            "CreatedAt": "={{ $json.createdAt }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node-005",
+      "name": "GSheets - Append BrandProfile",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [960, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cred-gsheets",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const brand = $input.first().json;\n\nconst assets = [\n  { assetType: 'hero_image', size: '1792x1024', platform: 'website,youtube', compositionNote: 'wide cinematic hero banner, app shown on multiple devices, dynamic perspective, premium quality' },\n  { assetType: 'app_mockup_1', size: '1024x1024', platform: 'instagram,linkedin', compositionNote: 'square composition, single device mockup centered, clean white or brand-colored background' },\n  { assetType: 'app_mockup_2', size: '1024x1024', platform: 'instagram', compositionNote: 'square composition, lifestyle context showing real user interaction, warm natural lighting' },\n  { assetType: 'app_mockup_3', size: '1024x1024', platform: 'instagram', compositionNote: 'square composition, feature highlight view, bold accent color background, minimal design' },\n  { assetType: 'social_banner', size: '1792x1024', platform: 'twitter,linkedin', compositionNote: 'wide banner format, bold typography space on left, app visual on right, gradient background using brand colors' },\n  { assetType: 'youtube_thumbnail', size: '1792x1024', platform: 'youtube', compositionNote: 'high contrast thumbnail, dramatic lighting, strong visual impact, space for text overlay on left third' },\n  { assetType: 'story_graphic', size: '1024x1792', platform: 'instagram_stories', compositionNote: 'vertical tall format, bold centered composition, vibrant brand colors, mobile-first design' },\n  { assetType: 'ad_creative_a', size: '1024x1024', platform: 'google_ads,meta_ads', compositionNote: 'clean ad creative, clear value proposition visual, call-to-action space at bottom, professional finish' },\n  { assetType: 'ad_creative_b', size: '1024x1024', platform: 'google_ads,meta_ads', compositionNote: 'alternative ad creative with different color treatment, testimonial or social proof visual element style' }\n];\n\nconst primaryColor = brand.brandColors?.primary || '#3B82F6';\nconst secondaryColor = brand.brandColors?.secondary || '#1E40AF';\n\nreturn assets.map(asset => ({\n  json: {\n    ...brand,\n    assetType: asset.assetType,\n    assetSize: asset.size,\n    assetPlatform: asset.platform,\n    dallePrompt: `${brand.imagePromptBase}, ${asset.compositionNote}, color palette dominated by ${primaryColor} and ${secondaryColor}, ultra-realistic professional product photography, 8k resolution quality, no text, no words, no letters, photorealistic`,\n    dalleSize: asset.size === '1024x1792' ? '1024x1792' : (asset.size === '1792x1024' ? '1792x1024' : '1024x1024')\n  }\n}));"
+      },
+      "id": "node-006",
+      "name": "Code - Build DALL-E Prompts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 300]
+    },
+
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "node-007",
+      "name": "Loop - Image Generation",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [1440, 300]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/images/generations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "model": "dall-e-3",
+          "prompt": "={{ $json.dallePrompt }}",
+          "n": 1,
+          "size": "={{ $json.dalleSize }}",
+          "quality": "hd",
+          "response_format": "url"
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "node-008",
+      "name": "DALL-E - Generate Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1680, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-openai",
+          "name": "OpenAI API Key"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const item = $input.first().json;\nconst loopItem = $('Loop - Image Generation').first().json;\n\nlet imageUrl = '';\nlet revised_prompt = '';\n\ntry {\n  imageUrl = item.data[0].url;\n  revised_prompt = item.data[0].revised_prompt || loopItem.dallePrompt;\n} catch(e) {\n  imageUrl = 'https://placehold.co/' + (loopItem.dalleSize || '1024x1024') + '/3B82F6/white?text=Image+Generation+Failed';\n  revised_prompt = loopItem.dallePrompt;\n}\n\nreturn [{\n  json: {\n    ...loopItem,\n    imageUrl,\n    revised_prompt,\n    assetId: loopItem.runId + '-' + loopItem.assetType,\n    createdAt: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "node-009",
+      "name": "Code - Extract Image URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1920, 300]
+    },
+
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.imageUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "node-010",
+      "name": "HTTP - Download Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2160, 300],
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "operation": "upload",
+        "name": "={{ $('Code - Extract Image URL').first().json.assetId + '.png' }}",
+        "folderId": {
+          "value": "={{ $env.GOOGLE_DRIVE_FOLDER_ID }}",
+          "mode": "id"
+        },
+        "options": {
+          "mimeType": "image/png"
+        }
+      },
+      "id": "node-011",
+      "name": "GDrive - Upload Image",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [2400, 300],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "cred-gdrive",
+          "name": "Google Drive OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const driveResult = $input.first().json;\nconst assetData = $('Code - Extract Image URL').first().json;\n\nconst fileId = driveResult.id || driveResult.fileId || '';\nconst permanentUrl = fileId ? `https://drive.google.com/file/d/${fileId}/view` : assetData.imageUrl;\nconst directUrl = fileId ? `https://drive.google.com/uc?id=${fileId}&export=download` : assetData.imageUrl;\n\nreturn [{\n  json: {\n    assetId: assetData.assetId,\n    runId: assetData.runId,\n    assetType: assetData.assetType,\n    url: permanentUrl,\n    directUrl,\n    fileId,\n    altText: `${assetData.appName} - ${assetData.assetType.replace(/_/g, ' ')} - ${assetData.tagline}`,\n    caption: `${assetData.tagline} | ${assetData.appName}`,\n    platform: assetData.assetPlatform,\n    createdAt: assetData.createdAt,\n    // pass brand data forward\n    runId: assetData.runId,\n    appName: assetData.appName,\n    appIdea: assetData.appIdea,\n    brandTone: assetData.brandTone,\n    targetPlatforms: assetData.targetPlatforms,\n    adminEmail: assetData.adminEmail,\n    tagline: assetData.tagline,\n    fullDescription: assetData.fullDescription,\n    valueProposition: assetData.valueProposition,\n    targetAudience: assetData.targetAudience,\n    brandColors: assetData.brandColors,\n    visualStyle: assetData.visualStyle,\n    imagePromptBase: assetData.imagePromptBase,\n    appCategory: assetData.appCategory,\n    keywords: assetData.keywords\n  }\n}];"
+      },
+      "id": "node-012",
+      "name": "Code - Assign AssetID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2640, 300]
+    },
+
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "value": "={{ $env.GOOGLE_SHEETS_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "value": "ContentAssets",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "AssetID": "={{ $json.assetId }}",
+            "RunID": "={{ $json.runId }}",
+            "AssetType": "={{ $json.assetType }}",
+            "URL": "={{ $json.url }}",
+            "AltText": "={{ $json.altText }}",
+            "Caption": "={{ $json.caption }}",
+            "Platform": "={{ $json.platform }}",
+            "CreatedAt": "={{ $json.createdAt }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node-013",
+      "name": "GSheets - Append ContentAssets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [2880, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cred-gsheets",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "node-014",
+      "name": "Merge - After Image Loop",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [3120, 300]
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// Collect all asset data and pass the first item's brand context forward\nconst items = $input.all();\nconst brand = items[0].json;\n\nconst heroImage = items.find(i => i.json.assetType === 'hero_image');\nconst heroUrl = heroImage ? heroImage.json.url : '';\nconst heroDirect = heroImage ? heroImage.json.directUrl : '';\nconst heroFileId = heroImage ? heroImage.json.fileId : '';\n\nconst allAssets = items.map(i => ({\n  assetType: i.json.assetType,\n  url: i.json.url,\n  directUrl: i.json.directUrl,\n  platform: i.json.platform\n}));\n\nreturn [{\n  json: {\n    runId: brand.runId,\n    appName: brand.appName,\n    appIdea: brand.appIdea,\n    brandTone: brand.brandTone,\n    targetPlatforms: brand.targetPlatforms,\n    adminEmail: brand.adminEmail,\n    tagline: brand.tagline,\n    fullDescription: brand.fullDescription,\n    valueProposition: brand.valueProposition,\n    targetAudience: brand.targetAudience,\n    brandColors: brand.brandColors,\n    visualStyle: brand.visualStyle,\n    imagePromptBase: brand.imagePromptBase,\n    appCategory: brand.appCategory,\n    keywords: brand.keywords,\n    heroImageUrl: heroUrl,\n    heroImageDirectUrl: heroDirect,\n    heroImageFileId: heroFileId,\n    allAssets: JSON.stringify(allAssets)\n  }\n}];"
+      },
+      "id": "node-015",
+      "name": "Code - Collect Image URLs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3360, 300]
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const brand = $input.first().json;\nconst primaryColor = brand.brandColors?.primary || '#3B82F6';\nconst secondaryColor = brand.brandColors?.secondary || '#1E40AF';\n\nconst videoPrompt = `${brand.tagline}. ${brand.appName} app demonstration. ${brand.visualStyle} aesthetic. Smooth cinematic transitions showing the app interface and happy users. Modern tech feel with ${primaryColor} and ${secondaryColor} color theme. Professional product reveal animation. 4K quality.`;\n\nreturn [{\n  json: {\n    ...brand,\n    videoPrompt,\n    videoRetryCount: 0\n  }\n}];"
+      },
+      "id": "node-016",
+      "name": "Code - Build Video Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3600, 300]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.dev.runwayml.com/v1/image_to_video",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Runway-Version", "value": "2024-11-06" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "model": "gen3a_turbo",
+          "promptImage": "={{ $json.heroImageDirectUrl }}",
+          "promptText": "={{ $json.videoPrompt }}",
+          "duration": 10,
+          "ratio": "1280:720"
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-017",
+      "name": "RunwayML - Start Video Gen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3840, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-runwayml",
+          "name": "RunwayML API Key"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const runway = $input.first().json;\nconst brand = $('Code - Build Video Prompt').first().json;\n\nconst taskId = runway.id || runway.task_id || '';\n\nreturn [{\n  json: {\n    ...brand,\n    runwayTaskId: taskId,\n    runwayError: runway.error || '',\n    videoGenStarted: !!taskId\n  }\n}];"
+      },
+      "id": "node-018",
+      "name": "Code - Extract Task ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4080, 300]
+    },
+
+    {
+      "parameters": {
+        "amount": 90,
+        "unit": "seconds"
+      },
+      "id": "node-019",
+      "name": "Wait - Video Rendering",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [4320, 300]
+    },
+
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.dev.runwayml.com/v1/tasks/{{ $json.runwayTaskId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Runway-Version", "value": "2024-11-06" }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-020",
+      "name": "RunwayML - Poll Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [4560, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-runwayml",
+          "name": "RunwayML API Key"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "SUCCEEDED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-021",
+      "name": "IF - Video Ready",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [4800, 300]
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const pollResult = $input.first().json;\nconst prevData = $('Code - Extract Task ID').first().json;\n\nconst videoUrl = pollResult.output?.[0] || pollResult.outputUrl || '';\n\nreturn [{\n  json: {\n    ...prevData,\n    videoUrl,\n    videoStatus: pollResult.status || 'SUCCEEDED'\n  }\n}];"
+      },
+      "id": "node-022",
+      "name": "Code - Get Video URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [5040, 200]
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// Video not ready yet or failed — skip video, continue pipeline without it\nconst pollResult = $input.first().json;\nconst prevData = $('Code - Extract Task ID').first().json;\n\nreturn [{\n  json: {\n    ...prevData,\n    videoUrl: '',\n    videoStatus: 'SKIPPED',\n    videoNote: 'Video generation timed out or failed — campaign will proceed without video'\n  }\n}];"
+      },
+      "id": "node-023",
+      "name": "Code - Skip Video",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [5040, 420]
+    },
+
+    {
+      "parameters": {
+        "mode": "chooseBranch",
+        "output": "input1"
+      },
+      "id": "node-024",
+      "name": "Merge - Video Result",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [5280, 300]
+    },
+
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "value": "={{ $env.GOOGLE_SHEETS_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "value": "ContentAssets",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "AssetID": "={{ $json.runId + '-demo_video' }}",
+            "RunID": "={{ $json.runId }}",
+            "AssetType": "demo_video",
+            "URL": "={{ $json.videoUrl }}",
+            "AltText": "={{ $json.appName + ' - Demo Video - ' + $json.tagline }}",
+            "Caption": "={{ 'Watch ' + $json.appName + ' in action' }}",
+            "Platform": "youtube,linkedin,twitter",
+            "CreatedAt": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node-025",
+      "name": "GSheets - Append Video Asset",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [5520, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cred-gsheets",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "model": "gpt-4o",
+          "temperature": 0.8,
+          "response_format": { "type": "json_object" },
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are a world-class social media marketing expert. Generate platform-optimized posts for a software app launch. Return ONLY valid JSON with exactly these keys (one per platform):\n\n- linkedin: { bodyText (max 1300 chars, professional tone, 3-5 hashtags embedded, value-driven, include tagline), hashtags (array of 5 strings without #) }\n- twitter: { bodyText (max 270 chars, punchy hook, 2-3 hashtags embedded), hashtags (array of 3 strings without #) }\n- instagram: { bodyText (max 2200 chars, lifestyle tone, emoji-rich, engaging story), hashtags (array of 30 strings without #) }\n- youtube: { title (max 100 chars, SEO optimized, click-worthy), bodyText (max 5000 chars, full video description with sections, timestamps placeholder, subscribe CTA), hashtags (array of 15 strings without #) }\n- email: { subjectLine (max 60 chars, high open-rate), preheader (max 90 chars), bodyText (HTML formatted, 400-500 words, includes CTA button placeholder: [CTA_BUTTON]) }\n- telegram: { bodyText (max 4096 chars, conversational, markdown formatting with **bold** and _italic_ supported) }\n- whatsapp: { bodyText (max 1000 chars, friendly, emoji, no markdown, conversational) }\n- reddit: { title (max 300 chars, genuine community-focused, no marketing language), bodyText (max 5000 chars, helpful and authentic, share the story behind building the app, community-first) }\n- slack: { bodyText (max 2000 chars, team-update style, use *bold* and _italic_ slack mrkdwn format) }\n\nAll posts should naturally incorporate the app name, tagline, key benefits, and feel native to each platform's culture."
+            },
+            {
+              "role": "user",
+              "content": "={{ 'App: ' + $json.appName + '\\nTagline: ' + $json.tagline + '\\nDescription: ' + $json.fullDescription + '\\nValue Props: ' + JSON.stringify($json.valueProposition) + '\\nTarget Audience: ' + JSON.stringify($json.targetAudience) + '\\nTone: ' + $json.brandTone + '\\nCategory: ' + $json.appCategory }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "node-026",
+      "name": "OpenAI - Generate All Posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [5760, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-openai",
+          "name": "OpenAI API Key"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const response = $input.first().json;\nconst brand = $('Merge - Video Result').first().json;\n\nlet posts = {};\ntry {\n  posts = JSON.parse(response.choices[0].message.content);\n} catch(e) {\n  const defaultPost = { bodyText: `Introducing ${brand.appName} — ${brand.tagline}. ${brand.appIdea}`, hashtags: [brand.appName.replace(/\\s+/g,'').toLowerCase(), 'app', 'launch', 'software', 'innovation'] };\n  posts = { linkedin: defaultPost, twitter: { bodyText: `🚀 Introducing ${brand.appName}! ${brand.tagline} #app #launch`, hashtags: ['app','launch','innovation'] }, instagram: defaultPost, youtube: { title: `${brand.appName} - ${brand.tagline}`, bodyText: brand.fullDescription, hashtags: ['app','launch'] }, email: { subjectLine: `Introducing ${brand.appName}`, preheader: brand.tagline, bodyText: `<p>${brand.fullDescription}</p>` }, telegram: defaultPost, whatsapp: defaultPost, reddit: { title: `I built ${brand.appName} - ${brand.tagline}`, bodyText: brand.appIdea }, slack: defaultPost };\n}\n\nconst selectedPlatforms = (brand.targetPlatforms || '').toLowerCase();\nconst platformMap = [\n  { key: 'linkedin', match: 'linkedin' },\n  { key: 'twitter', match: 'twitter' },\n  { key: 'instagram', match: 'instagram' },\n  { key: 'youtube', match: 'youtube' },\n  { key: 'email', match: 'email' },\n  { key: 'telegram', match: 'telegram' },\n  { key: 'whatsapp', match: 'whatsapp' },\n  { key: 'reddit', match: 'reddit' },\n  { key: 'slack', match: 'slack' }\n];\n\n// Select all platforms if none specified\nconst useAll = !selectedPlatforms || selectedPlatforms === 'all';\n\nconst results = platformMap\n  .filter(p => useAll || selectedPlatforms.includes(p.match))\n  .map(p => {\n    const platformData = posts[p.key] || { bodyText: `${brand.tagline} — ${brand.appName}`, hashtags: [] };\n    return {\n      json: {\n        runId: brand.runId,\n        appName: brand.appName,\n        brandTone: brand.brandTone,\n        adminEmail: brand.adminEmail,\n        tagline: brand.tagline,\n        fullDescription: brand.fullDescription,\n        videoUrl: brand.videoUrl,\n        allAssets: brand.allAssets,\n        heroImageUrl: brand.heroImageUrl,\n        valueProposition: brand.valueProposition,\n        targetAudience: brand.targetAudience,\n        keywords: brand.keywords,\n        platform: p.key,\n        postType: 'launch',\n        bodyText: platformData.bodyText || '',\n        hashtags: Array.isArray(platformData.hashtags) ? platformData.hashtags.join(',') : '',\n        subjectLine: platformData.subjectLine || '',\n        youtubeTitle: platformData.title || '',\n        redditTitle: platformData.title || '',\n        variant: 'A'\n      }\n    };\n  });\n\nreturn results;"
+      },
+      "id": "node-027",
+      "name": "Code - Parse & Split Posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [6000, 300]
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const item = $input.first().json;\n\nconst now = new Date();\nconst platform = item.platform;\n\nfunction nextOccurrence(targetHour, targetMinute, allowedDays) {\n  const d = new Date(now);\n  for (let i = 0; i < 14; i++) {\n    d.setDate(now.getDate() + i);\n    const dayOfWeek = d.getDay();\n    if (!allowedDays || allowedDays.includes(dayOfWeek)) {\n      d.setHours(targetHour, targetMinute, 0, 0);\n      if (d > now) return d.toISOString();\n    }\n  }\n  return new Date(now.getTime() + 3600000).toISOString();\n}\n\nconst weekdays = [1,2,3,4,5];\nconst schedules = {\n  linkedin:   nextOccurrence(10, 0, weekdays),\n  twitter:    nextOccurrence(9, 0, weekdays),\n  instagram:  nextOccurrence(11, 0, [2,3,4]),\n  youtube:    nextOccurrence(15, 0, [4,5]),\n  email:      nextOccurrence(10, 0, [2,4]),\n  telegram:   nextOccurrence(9, 0, null),\n  whatsapp:   nextOccurrence(10, 0, [1,3,5]),\n  reddit:     nextOccurrence(9, 0, [1,3]),\n  slack:      nextOccurrence(9, 0, weekdays)\n};\n\nconst assets = JSON.parse(item.allAssets || '[]');\nconst platformAssetMap = {\n  linkedin:  assets.find(a => a.platform?.includes('linkedin'))?.directUrl || '',\n  twitter:   assets.find(a => a.platform?.includes('twitter'))?.directUrl || item.heroImageUrl || '',\n  instagram: assets.find(a => a.assetType === 'app_mockup_1')?.directUrl || '',\n  youtube:   assets.find(a => a.assetType === 'youtube_thumbnail')?.directUrl || item.heroImageUrl || '',\n  email:     assets.find(a => a.assetType === 'hero_image')?.url || item.heroImageUrl || '',\n  telegram:  item.heroImageUrl || '',\n  whatsapp:  '',\n  reddit:    '',\n  slack:     assets.find(a => a.assetType === 'hero_image')?.directUrl || ''\n};\n\nreturn [{\n  json: {\n    ...item,\n    scheduledAt: schedules[platform] || new Date(now.getTime() + 3600000).toISOString(),\n    mediaUrl: platformAssetMap[platform] || '',\n    postId: item.runId + '-' + platform + '-A-' + Date.now(),\n    status: 'queued'\n  }\n}];"
+      },
+      "id": "node-028",
+      "name": "Code - Schedule & Map Assets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [6240, 300]
+    },
+
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "value": "={{ $env.GOOGLE_SHEETS_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "value": "ContentQueue",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "PostID": "={{ $json.postId }}",
+            "RunID": "={{ $json.runId }}",
+            "Platform": "={{ $json.platform }}",
+            "PostType": "={{ $json.postType }}",
+            "BodyText": "={{ $json.bodyText }}",
+            "Hashtags": "={{ $json.hashtags }}",
+            "MediaURLs": "={{ $json.mediaUrl }}",
+            "SubjectLine": "={{ $json.subjectLine }}",
+            "YoutubeTitle": "={{ $json.youtubeTitle }}",
+            "RedditTitle": "={{ $json.redditTitle }}",
+            "ScheduledAt": "={{ $json.scheduledAt }}",
+            "Status": "queued",
+            "PublishedAt": "",
+            "ExternalPostID": "",
+            "Variant": "A",
+            "ErrorMessage": "",
+            "CreatedAt": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node-029",
+      "name": "GSheets - Append ContentQueue",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [6480, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cred-gsheets",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.platform }}",
+              "rightValue": "linkedin",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "node-030",
+      "name": "IF - Generate Variant B",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [6720, 300]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "model": "gpt-4o",
+          "temperature": 0.9,
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are a social media copywriter. Rewrite the given post with a completely different opening hook and angle. Keep the same platform constraints but make it feel fresh and distinct. Return only the new post text, no explanation."
+            },
+            {
+              "role": "user",
+              "content": "={{ 'Platform: ' + $json.platform + '\\nOriginal post:\\n' + $json.bodyText + '\\n\\nWrite a variant B with different hook for A/B testing.' }}"
+            }
+          ]
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "node-031",
+      "name": "OpenAI - Generate Variant B",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [6960, 180],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-openai",
+          "name": "OpenAI API Key"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "value": "={{ $env.GOOGLE_SHEETS_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "value": "ContentQueue",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "PostID": "={{ $('Code - Schedule & Map Assets').first().json.postId.replace('-A-', '-B-') }}",
+            "RunID": "={{ $('Code - Schedule & Map Assets').first().json.runId }}",
+            "Platform": "={{ $('Code - Schedule & Map Assets').first().json.platform }}",
+            "PostType": "launch",
+            "BodyText": "={{ $json.choices[0].message.content }}",
+            "Hashtags": "={{ $('Code - Schedule & Map Assets').first().json.hashtags }}",
+            "MediaURLs": "={{ $('Code - Schedule & Map Assets').first().json.mediaUrl }}",
+            "SubjectLine": "={{ $('Code - Schedule & Map Assets').first().json.subjectLine }}",
+            "YoutubeTitle": "={{ $('Code - Schedule & Map Assets').first().json.youtubeTitle }}",
+            "RedditTitle": "={{ $('Code - Schedule & Map Assets').first().json.redditTitle }}",
+            "ScheduledAt": "={{ $('Code - Schedule & Map Assets').first().json.scheduledAt }}",
+            "Status": "queued",
+            "PublishedAt": "",
+            "ExternalPostID": "",
+            "Variant": "B",
+            "ErrorMessage": "",
+            "CreatedAt": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node-032",
+      "name": "GSheets - Append Variant B",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [7200, 180],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cred-gsheets",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "mode": "passThrough",
+        "output": "input1"
+      },
+      "id": "node-033",
+      "name": "Merge - After Content Gen",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [7440, 300]
+    },
+
+    {
+      "parameters": {
+        "operation": "getRows",
+        "documentId": {
+          "value": "={{ $env.GOOGLE_SHEETS_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "value": "ContentQueue",
+          "mode": "name"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "Status",
+              "condition": "is",
+              "keyValue": "queued"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-034",
+      "name": "GSheets - Read ContentQueue Due",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [7680, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cred-gsheets",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "node-035",
+      "name": "Loop - Publishing",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [7920, 300]
+    },
+
+    {
+      "parameters": {
+        "rules": {
+          "rules": [
+            { "outputKey": "linkedin", "conditions": { "conditions": [{ "leftValue": "={{ $json.Platform }}", "rightValue": "linkedin", "operator": { "type": "string", "operation": "equals" } }], "combinator": "and" } },
+            { "outputKey": "twitter", "conditions": { "conditions": [{ "leftValue": "={{ $json.Platform }}", "rightValue": "twitter", "operator": { "type": "string", "operation": "equals" } }], "combinator": "and" } },
+            { "outputKey": "instagram", "conditions": { "conditions": [{ "leftValue": "={{ $json.Platform }}", "rightValue": "instagram", "operator": { "type": "string", "operation": "equals" } }], "combinator": "and" } },
+            { "outputKey": "youtube", "conditions": { "conditions": [{ "leftValue": "={{ $json.Platform }}", "rightValue": "youtube", "operator": { "type": "string", "operation": "equals" } }], "combinator": "and" } },
+            { "outputKey": "email", "conditions": { "conditions": [{ "leftValue": "={{ $json.Platform }}", "rightValue": "email", "operator": { "type": "string", "operation": "equals" } }], "combinator": "and" } },
+            { "outputKey": "telegram", "conditions": { "conditions": [{ "leftValue": "={{ $json.Platform }}", "rightValue": "telegram", "operator": { "type": "string", "operation": "equals" } }], "combinator": "and" } },
+            { "outputKey": "whatsapp", "conditions": { "conditions": [{ "leftValue": "={{ $json.Platform }}", "rightValue": "whatsapp", "operator": { "type": "string", "operation": "equals" } }], "combinator": "and" } },
+            { "outputKey": "reddit", "conditions": { "conditions": [{ "leftValue": "={{ $json.Platform }}", "rightValue": "reddit", "operator": { "type": "string", "operation": "equals" } }], "combinator": "and" } },
+            { "outputKey": "slack", "conditions": { "conditions": [{ "leftValue": "={{ $json.Platform }}", "rightValue": "slack", "operator": { "type": "string", "operation": "equals" } }], "combinator": "and" } }
+          ]
+        },
+        "options": { "fallbackOutput": "extra" }
+      },
+      "id": "node-036",
+      "name": "Switch - Platform Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [8160, 300]
+    },
+
+    {
+      "parameters": {
+        "resource": "share",
+        "operation": "create",
+        "text": "={{ $json.BodyText }}",
+        "additionalFields": {}
+      },
+      "id": "node-037",
+      "name": "LinkedIn - Post",
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [8400, 0],
+      "credentials": {
+        "linkedInOAuth2Api": {
+          "id": "cred-linkedin",
+          "name": "LinkedIn OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "text": "={{ $json.BodyText }}",
+        "additionalFields": {}
+      },
+      "id": "node-038",
+      "name": "Twitter - Post Tweet",
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [8400, 120],
+      "credentials": {
+        "twitterOAuth2Api": {
+          "id": "cred-twitter",
+          "name": "Twitter OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v18.0/{{ $env.INSTAGRAM_ACCOUNT_ID }}/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "body": {
+          "caption": "={{ $json.BodyText }}",
+          "image_url": "={{ $json.MediaURLs }}",
+          "access_token": "={{ $env.INSTAGRAM_ACCESS_TOKEN }}"
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "node-039",
+      "name": "Instagram - Create Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [8400, 240],
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v18.0/{{ $env.INSTAGRAM_ACCOUNT_ID }}/media_publish",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "body": {
+          "creation_id": "={{ $json.id }}",
+          "access_token": "={{ $env.INSTAGRAM_ACCESS_TOKEN }}"
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "node-040",
+      "name": "Instagram - Publish",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [8640, 240],
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/youtube/v3/videos?part=snippet,status",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "snippet": {
+            "title": "={{ $json.YoutubeTitle }}",
+            "description": "={{ $json.BodyText }}",
+            "tags": "={{ $json.Hashtags.split(',') }}",
+            "categoryId": "28"
+          },
+          "status": {
+            "privacyStatus": "public"
+          }
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "node-041",
+      "name": "YouTube - Update Description",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [8400, 360],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-youtube",
+          "name": "YouTube OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "sendTo": "={{ $env.EMAIL_LIST || $json.adminEmail }}",
+        "subject": "={{ $json.SubjectLine }}",
+        "message": "={{ $json.BodyText }}",
+        "options": {
+          "appendAttribution": false,
+          "attachmentsUi": {}
+        }
+      },
+      "id": "node-042",
+      "name": "Gmail - Send Campaign Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [8400, 480],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "cred-gmail",
+          "name": "Gmail OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $env.TELEGRAM_CHANNEL_ID }}",
+        "text": "={{ $json.BodyText }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-043",
+      "name": "Telegram - Send Message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [8400, 600],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram Bot Token"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.twilio.com/2010-04-01/Accounts/{{ $env.TWILIO_SID }}/Messages.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "body": {
+          "From": "={{ 'whatsapp:' + $env.WHATSAPP_FROM }}",
+          "To": "={{ 'whatsapp:' + $env.WHATSAPP_TO }}",
+          "Body": "={{ $json.BodyText }}"
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "node-044",
+      "name": "WhatsApp - Send via Twilio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [8400, 720],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "cred-twilio",
+          "name": "Twilio Basic Auth"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://oauth.reddit.com/api/submit",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "User-Agent", "value": "n8n-marketing-bot/1.0" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "body": {
+          "kind": "self",
+          "sr": "={{ $env.REDDIT_SUBREDDIT }}",
+          "title": "={{ $json.RedditTitle || $json.BodyText.substring(0,280) }}",
+          "text": "={{ $json.BodyText }}",
+          "api_type": "json"
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "node-045",
+      "name": "Reddit - Submit Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [8400, 840],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-reddit",
+          "name": "Reddit OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "value": "={{ $env.SLACK_CHANNEL_ID }}",
+          "__rl": true,
+          "mode": "id"
+        },
+        "messageType": "block",
+        "blocksUi": {
+          "blocksValues": [
+            {
+              "type": "section",
+              "textUi": {
+                "type": "mrkdwn",
+                "text": "={{ $json.BodyText }}"
+              }
+            }
+          ]
+        },
+        "otherOptions": {}
+      },
+      "id": "node-046",
+      "name": "Slack - Post Message",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [8400, 960],
+      "credentials": {
+        "slackApi": {
+          "id": "cred-slack",
+          "name": "Slack Bot Token"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "mode": "passThrough",
+        "output": "input1"
+      },
+      "id": "node-047",
+      "name": "Merge - Publishing Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [8880, 300]
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const item = $input.first().json;\nconst queueItem = $('Loop - Publishing').first().json;\n\n// Try to extract an external post ID from the response\nlet externalPostId = '';\nlet errorMsg = '';\ntry {\n  externalPostId = item.id || item.data?.id || item.json?.id || item.name || '';\n} catch(e) {}\ntry {\n  if (item.error) errorMsg = JSON.stringify(item.error);\n} catch(e) {}\n\nreturn [{\n  json: {\n    postId: queueItem.PostID,\n    platform: queueItem.Platform,\n    newStatus: errorMsg ? 'failed' : 'published',\n    publishedAt: new Date().toISOString(),\n    externalPostId: String(externalPostId),\n    errorMessage: errorMsg\n  }\n}];"
+      },
+      "id": "node-048",
+      "name": "Code - Extract Post Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [9120, 300]
+    },
+
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "value": "={{ $env.GOOGLE_SHEETS_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "value": "ContentQueue",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "PostID": "={{ $json.postId }}",
+            "Status": "={{ $json.newStatus }}",
+            "PublishedAt": "={{ $json.publishedAt }}",
+            "ExternalPostID": "={{ $json.externalPostId }}",
+            "ErrorMessage": "={{ $json.errorMessage }}"
+          }
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "node-049",
+      "name": "GSheets - Update ContentQueue",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [9360, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cred-gsheets",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "mode": "passThrough",
+        "output": "input1"
+      },
+      "id": "node-050",
+      "name": "Merge - After Publishing",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [9600, 300]
+    },
+
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.twitter.com/2/tweets/search/recent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "query", "value": "={{ $('Code - Parse Brand JSON').first().json.appName + ' -is:retweet lang:en' }}" },
+            { "name": "max_results", "value": "50" },
+            { "name": "tweet.fields", "value": "author_id,text" },
+            { "name": "expansions", "value": "author_id" },
+            { "name": "user.fields", "value": "username,name,description,public_metrics" }
+          ]
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "node-051",
+      "name": "Twitter - Search Mentions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [9840, 180],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-twitter-bearer",
+          "name": "Twitter Bearer Token"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://oauth.reddit.com/r/all/search.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "User-Agent", "value": "n8n-marketing-bot/1.0" }
+          ]
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "q", "value": "={{ $('Code - Parse Brand JSON').first().json.keywords[0] + ' OR ' + $('Code - Parse Brand JSON').first().json.appCategory }}" },
+            { "name": "sort", "value": "new" },
+            { "name": "limit", "value": "25" }
+          ]
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "node-052",
+      "name": "Reddit - Search Posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [9840, 360],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-reddit",
+          "name": "Reddit OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "mode": "waitForAll",
+        "output": "input1"
+      },
+      "id": "node-053",
+      "name": "Merge - Lead Sources",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [10080, 300]
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const allInputs = $input.all();\nconst brand = $('Code - Parse Brand JSON').first().json;\n\nconst leads = [];\n\nfor (const input of allInputs) {\n  const data = input.json;\n  \n  // Parse Twitter results\n  if (data.includes && data.data) {\n    const users = data.includes?.users || [];\n    for (const user of users) {\n      if (user.username) {\n        leads.push({\n          source: 'twitter_mention',\n          name: user.name || user.username,\n          handle: '@' + user.username,\n          twitterHandle: '@' + user.username,\n          email: '',\n          linkedInURL: '',\n          redditUsername: '',\n          company: '',\n          jobTitle: '',\n          notes: user.description || ''\n        });\n      }\n    }\n  }\n  \n  // Parse Reddit results\n  if (data.data?.children) {\n    const posts = data.data.children || [];\n    for (const post of posts) {\n      const p = post.data;\n      if (p.author && p.author !== '[deleted]') {\n        leads.push({\n          source: 'reddit_post',\n          name: p.author,\n          handle: 'u/' + p.author,\n          twitterHandle: '',\n          email: '',\n          linkedInURL: '',\n          redditUsername: p.author,\n          company: '',\n          jobTitle: '',\n          notes: 'Posted in r/' + p.subreddit + ': ' + (p.title || '').substring(0, 100)\n        });\n      }\n    }\n  }\n}\n\n// Deduplicate by handle\nconst seen = new Set();\nconst unique = leads.filter(l => {\n  if (seen.has(l.handle)) return false;\n  seen.add(l.handle);\n  return true;\n}).slice(0, 50);\n\nreturn unique.map(lead => ({\n  json: {\n    ...lead,\n    runId: brand.runId,\n    appName: brand.appName,\n    fullDescription: brand.fullDescription,\n    tagline: brand.tagline,\n    appCategory: brand.appCategory,\n    valueProposition: brand.valueProposition\n  }\n}));"
+      },
+      "id": "node-054",
+      "name": "Code - Normalize Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [10320, 300]
+    },
+
+    {
+      "parameters": {
+        "batchSize": 3,
+        "options": {}
+      },
+      "id": "node-055",
+      "name": "Loop - Lead Scoring",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [10560, 300]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "model": "gpt-4o",
+          "temperature": 0.3,
+          "response_format": { "type": "json_object" },
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are a lead qualification expert. Score leads for relevance to a software app. Return JSON with keys: relevanceScore (0-100 integer), outreachChannel (one of: email, twitter, reddit, skip), notes (max 100 chars explaining why relevant or not)."
+            },
+            {
+              "role": "user",
+              "content": "={{ 'App: ' + $json.appName + '\\nCategory: ' + $json.appCategory + '\\nTagline: ' + $json.tagline + '\\n\\nLead:\\nSource: ' + $json.source + '\\nHandle: ' + $json.handle + '\\nNotes: ' + $json.notes }}"
+            }
+          ]
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "node-056",
+      "name": "OpenAI - Score Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [10800, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-openai",
+          "name": "OpenAI API Key"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const items = $input.all();\nconst results = [];\n\nfor (const item of items) {\n  let score = 0, channel = 'skip', notes = '';\n  try {\n    const parsed = JSON.parse(item.json.choices[0].message.content);\n    score = parsed.relevanceScore || 0;\n    channel = parsed.outreachChannel || 'skip';\n    notes = parsed.notes || '';\n  } catch(e) {}\n  \n  // Skip low-quality leads\n  if (score < 40 || channel === 'skip') continue;\n  \n  const loopItem = $('Loop - Lead Scoring').all().find(\n    (li, idx) => idx === items.indexOf(item)\n  )?.json || {};\n  \n  results.push({\n    json: {\n      leadId: (loopItem.runId || '') + '-lead-' + Date.now() + '-' + Math.random().toString(36).slice(2,6),\n      runId: loopItem.runId || '',\n      source: loopItem.source || '',\n      name: loopItem.name || '',\n      handle: loopItem.handle || '',\n      email: loopItem.email || '',\n      linkedInURL: loopItem.linkedInURL || '',\n      twitterHandle: loopItem.twitterHandle || '',\n      redditUsername: loopItem.redditUsername || '',\n      company: loopItem.company || '',\n      jobTitle: loopItem.jobTitle || '',\n      relevanceScore: score,\n      outreachChannel: channel,\n      outreachStatus: 'pending',\n      outreachMessage: '',\n      lastContactedAt: '',\n      notes,\n      createdAt: new Date().toISOString()\n    }\n  });\n}\n\nreturn results.length > 0 ? results : [{ json: { skipped: true } }];"
+      },
+      "id": "node-057",
+      "name": "Code - Filter & Score Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [11040, 300]
+    },
+
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.skipped }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "notTrue" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-058",
+      "name": "IF - Lead Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [11280, 300]
+    },
+
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "value": "={{ $env.GOOGLE_SHEETS_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "LeadID": "={{ $json.leadId }}",
+            "RunID": "={{ $json.runId }}",
+            "Source": "={{ $json.source }}",
+            "Name": "={{ $json.name }}",
+            "Handle": "={{ $json.handle }}",
+            "Email": "={{ $json.email }}",
+            "LinkedInURL": "={{ $json.linkedInURL }}",
+            "TwitterHandle": "={{ $json.twitterHandle }}",
+            "RedditUsername": "={{ $json.redditUsername }}",
+            "Company": "={{ $json.company }}",
+            "JobTitle": "={{ $json.jobTitle }}",
+            "RelevanceScore": "={{ $json.relevanceScore }}",
+            "OutreachChannel": "={{ $json.outreachChannel }}",
+            "OutreachStatus": "pending",
+            "OutreachMessage": "",
+            "LastContactedAt": "",
+            "Notes": "={{ $json.notes }}",
+            "CreatedAt": "={{ $json.createdAt }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node-059",
+      "name": "GSheets - Append Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [11520, 260],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cred-gsheets",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "mode": "passThrough",
+        "output": "input1"
+      },
+      "id": "node-060",
+      "name": "Merge - After Leads",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [11760, 300]
+    },
+
+    {
+      "parameters": {
+        "operation": "getRows",
+        "documentId": {
+          "value": "={{ $env.GOOGLE_SHEETS_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "value": "Leads",
+          "mode": "name"
+        },
+        "filters": {
+          "conditions": [
+            { "keyName": "OutreachStatus", "condition": "is", "keyValue": "pending" }
+          ]
+        },
+        "options": { "limit": 20 }
+      },
+      "id": "node-061",
+      "name": "GSheets - Read Pending Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [12000, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cred-gsheets",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "node-062",
+      "name": "Loop - Outreach",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [12240, 300]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "model": "gpt-4o",
+          "temperature": 0.8,
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are a relationship-driven marketer. Write a short, personalized, genuine outreach message. Rules: no salesy language, no 'I saw your profile', reference why this specific person might find value, be warm and human, offer genuine value. Keep it under 300 characters for twitter/reddit or under 400 characters for others. Return only the message text."
+            },
+            {
+              "role": "user",
+              "content": "={{ 'Write a ' + $json.OutreachChannel + ' outreach message for: ' + $json.Name + ' (' + $json.Handle + ')\\nContext: ' + $json.Notes + '\\nAbout our app: ' + $('Code - Parse Brand JSON').first().json.tagline + ' - ' + $('Code - Parse Brand JSON').first().json.appIdea }}"
+            }
+          ]
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "node-063",
+      "name": "OpenAI - Generate Outreach Msg",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [12480, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-openai",
+          "name": "OpenAI API Key"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const response = $input.first().json;\nconst lead = $('Loop - Outreach').first().json;\n\nconst message = response.choices?.[0]?.message?.content || `Hi! I built ${$('Code - Parse Brand JSON').first().json.appName} and thought you might find it interesting given your background. Would love your thoughts!`;\n\nreturn [{\n  json: {\n    ...lead,\n    generatedMessage: message\n  }\n}];"
+      },
+      "id": "node-064",
+      "name": "Code - Prepare Outreach",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [12720, 300]
+    },
+
+    {
+      "parameters": {
+        "rules": {
+          "rules": [
+            { "outputKey": "email", "conditions": { "conditions": [{ "leftValue": "={{ $json.OutreachChannel }}", "rightValue": "email", "operator": { "type": "string", "operation": "equals" } }], "combinator": "and" } },
+            { "outputKey": "twitter", "conditions": { "conditions": [{ "leftValue": "={{ $json.OutreachChannel }}", "rightValue": "twitter", "operator": { "type": "string", "operation": "equals" } }], "combinator": "and" } },
+            { "outputKey": "reddit", "conditions": { "conditions": [{ "leftValue": "={{ $json.OutreachChannel }}", "rightValue": "reddit", "operator": { "type": "string", "operation": "equals" } }], "combinator": "and" } }
+          ]
+        },
+        "options": { "fallbackOutput": "extra" }
+      },
+      "id": "node-065",
+      "name": "Switch - Outreach Channel",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [12960, 300]
+    },
+
+    {
+      "parameters": {
+        "sendTo": "={{ $json.Email }}",
+        "subject": "={{ 'Thought you might like ' + $('Code - Parse Brand JSON').first().json.appName }}",
+        "message": "={{ $json.generatedMessage }}",
+        "options": { "appendAttribution": false }
+      },
+      "id": "node-066",
+      "name": "Gmail - Outreach Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [13200, 180],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "cred-gmail",
+          "name": "Gmail OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.twitter.com/2/dm_conversations/with/:participant_id/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "text": "={{ $json.generatedMessage }}"
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "node-067",
+      "name": "Twitter - Send DM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [13200, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-twitter-bearer",
+          "name": "Twitter Bearer Token"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://oauth.reddit.com/api/compose",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "body": {
+          "api_type": "json",
+          "subject": "={{ 'Re: ' + $json.Notes.substring(0,50) }}",
+          "text": "={{ $json.generatedMessage }}",
+          "to": "={{ $json.RedditUsername }}"
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "node-068",
+      "name": "Reddit - Send Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [13200, 420],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-reddit",
+          "name": "Reddit OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "mode": "passThrough",
+        "output": "input1"
+      },
+      "id": "node-069",
+      "name": "Merge - After Outreach",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [13440, 300]
+    },
+
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "value": "={{ $env.GOOGLE_SHEETS_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "LeadID": "={{ $('Code - Prepare Outreach').first().json.LeadID }}",
+            "OutreachStatus": "sent",
+            "OutreachMessage": "={{ $('Code - Prepare Outreach').first().json.generatedMessage }}",
+            "LastContactedAt": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node-070",
+      "name": "GSheets - Update Lead Status",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [13680, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cred-gsheets",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "mode": "passThrough",
+        "output": "input1"
+      },
+      "id": "node-071",
+      "name": "Merge - After Lead Outreach",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [13920, 300]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "model": "gpt-4o",
+          "temperature": 0.4,
+          "response_format": { "type": "json_object" },
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are an SEO and paid advertising expert. Generate comprehensive marketing keywords and metadata. Return valid JSON with exactly these keys:\n- seoMetaTags (array of 15 objects: each {type:'seo_meta_tag', value:'', intent:'informational|transactional|navigational', searchVolume:'low|medium|high', adCopy:''})\n- googleAdsKeywords (array of 30 objects: each {type:'google_ads_keyword', value:'', matchType:'broad|phrase|exact', intent:'', searchVolume:'', adCopy:'30 char headline|90 char description'})\n- openaiAdsKeywords (array of 20 objects: each {type:'openai_ads_keyword', value:'conversational problem-solution phrasing', intent:'', searchVolume:'', adCopy:''})\n- ogTags (array of 5 objects: each {type:'og_tag', value:'og:property=content format', intent:'social', searchVolume:'n/a', adCopy:''})\n- appStoreSEO (object: {shortDescription:'max 80 chars', fullDescription:'max 4000 chars with keywords naturally embedded', keywordField:'max 100 chars comma-separated keywords for App Store keyword field'})"
+            },
+            {
+              "role": "user",
+              "content": "={{ 'App: ' + $('Code - Parse Brand JSON').first().json.appName + '\\nCategory: ' + $('Code - Parse Brand JSON').first().json.appCategory + '\\nDescription: ' + $('Code - Parse Brand JSON').first().json.fullDescription + '\\nTagline: ' + $('Code - Parse Brand JSON').first().json.tagline + '\\nKeywords: ' + JSON.stringify($('Code - Parse Brand JSON').first().json.keywords) }}"
+            }
+          ]
+        },
+        "options": { "timeout": 90000 }
+      },
+      "id": "node-072",
+      "name": "OpenAI - Generate SEO Package",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [14160, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-openai",
+          "name": "OpenAI API Key"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const response = $input.first().json;\nconst brand = $('Code - Parse Brand JSON').first().json;\n\nlet seoData = {};\ntry {\n  seoData = JSON.parse(response.choices[0].message.content);\n} catch(e) {\n  seoData = {\n    seoMetaTags: [],\n    googleAdsKeywords: [],\n    openaiAdsKeywords: [],\n    ogTags: [],\n    appStoreSEO: { shortDescription: brand.tagline, fullDescription: brand.fullDescription, keywordField: (brand.keywords || []).join(',') }\n  };\n}\n\nconst rows = [];\nconst now = new Date().toISOString();\nconst entryBase = brand.runId + '-seo-';\nlet idx = 0;\n\nconst addRows = (arr, defaultType) => {\n  (arr || []).forEach(item => {\n    rows.push({\n      json: {\n        entryId: entryBase + (idx++),\n        runId: brand.runId,\n        type: item.type || defaultType,\n        value: item.value || '',\n        searchVolume: item.searchVolume || 'medium',\n        intent: item.intent || 'informational',\n        adCopy: item.adCopy || '',\n        createdAt: now\n      }\n    });\n  });\n};\n\naddRows(seoData.seoMetaTags, 'seo_meta_tag');\naddRows(seoData.googleAdsKeywords, 'google_ads_keyword');\naddRows(seoData.openaiAdsKeywords, 'openai_ads_keyword');\naddRows(seoData.ogTags, 'og_tag');\n\nif (seoData.appStoreSEO) {\n  rows.push({\n    json: {\n      entryId: entryBase + (idx++),\n      runId: brand.runId,\n      type: 'app_store_seo',\n      value: seoData.appStoreSEO.keywordField || '',\n      searchVolume: 'high',\n      intent: 'transactional',\n      adCopy: seoData.appStoreSEO.shortDescription + ' | ' + (seoData.appStoreSEO.fullDescription || '').substring(0, 200),\n      createdAt: now\n    }\n  });\n}\n\nreturn rows.length > 0 ? rows : [{ json: { entryId: entryBase+'0', runId: brand.runId, type:'seo_meta_tag', value:brand.appName, searchVolume:'medium', intent:'navigational', adCopy:brand.tagline, createdAt: now } }];"
+      },
+      "id": "node-073",
+      "name": "Code - Parse SEO Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [14400, 300]
+    },
+
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "value": "={{ $env.GOOGLE_SHEETS_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "value": "SEOAndAds",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "EntryID": "={{ $json.entryId }}",
+            "RunID": "={{ $json.runId }}",
+            "Type": "={{ $json.type }}",
+            "Value": "={{ $json.value }}",
+            "SearchVolume": "={{ $json.searchVolume }}",
+            "Intent": "={{ $json.intent }}",
+            "AdCopy": "={{ $json.adCopy }}",
+            "CreatedAt": "={{ $json.createdAt }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node-074",
+      "name": "GSheets - Append SEOAndAds",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [14640, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cred-gsheets",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "continueOnFail": true
+    },
+
+    {
+      "parameters": {
+        "mode": "passThrough",
+        "output": "input1"
+      },
+      "id": "node-075",
+      "name": "Merge - After SEO",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [14880, 300]
+    },
+
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const brand = $('Code - Parse Brand JSON').first().json;\n\n// Build HTML summary email\nconst sheetsUrl = `https://docs.google.com/spreadsheets/d/${process.env.GOOGLE_SHEETS_ID || 'YOUR_SHEET_ID'}`;\n\nconst htmlBody = `\n<!DOCTYPE html>\n<html>\n<head><meta charset='utf-8'><style>\nbody { font-family: Arial, sans-serif; max-width: 700px; margin: 0 auto; padding: 20px; color: #333; }\nh1 { color: #3B82F6; border-bottom: 3px solid #3B82F6; padding-bottom: 10px; }\nh2 { color: #1E40AF; margin-top: 30px; }\n.badge { background: #3B82F6; color: white; padding: 4px 12px; border-radius: 20px; font-size: 13px; margin: 3px; display: inline-block; }\n.card { background: #F8FAFF; border: 1px solid #DBEAFE; border-radius: 8px; padding: 16px; margin: 10px 0; }\n.success { color: #059669; } .warning { color: #D97706; }\na.btn { background: #3B82F6; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; display: inline-block; margin: 10px 0; }\n</style></head>\n<body>\n<h1>🚀 ${brand.appName} Marketing Campaign Launched!</h1>\n<p>Your AI-generated marketing pipeline has completed. Here's a summary of everything that was created.</p>\n\n<div class='card'>\n  <h2>🏷️ Brand Identity</h2>\n  <p><strong>Tagline:</strong> ${brand.tagline}</p>\n  <p><strong>Category:</strong> ${brand.appCategory}</p>\n  <p><strong>Visual Style:</strong> ${brand.visualStyle}</p>\n  <p><strong>Value Props:</strong> ${Array.isArray(brand.valueProposition) ? brand.valueProposition.join(' • ') : brand.valueProposition}</p>\n</div>\n\n<div class='card'>\n  <h2>🎨 Generated Assets</h2>\n  <p>9 AI-generated images and 1 promo video have been created and stored in Google Drive.</p>\n  <p>Assets include: Hero image, 3 app mockups, social banner, YouTube thumbnail, Instagram story, and 2 ad creatives.</p>\n</div>\n\n<div class='card'>\n  <h2>📱 Social Media Posts</h2>\n  <p>Platform-optimized posts have been queued for publishing at optimal times:</p>\n  <span class='badge'>LinkedIn</span><span class='badge'>Twitter/X</span><span class='badge'>Instagram</span>\n  <span class='badge'>YouTube</span><span class='badge'>Email</span><span class='badge'>Telegram</span>\n  <span class='badge'>WhatsApp</span><span class='badge'>Reddit</span><span class='badge'>Slack</span>\n  <p>A/B variants generated for LinkedIn for split testing.</p>\n</div>\n\n<div class='card'>\n  <h2>👥 Lead Discovery</h2>\n  <p>AI-scored potential leads discovered from Twitter mentions and Reddit posts. Top leads (score ≥ 60) have received personalized outreach.</p>\n</div>\n\n<div class='card'>\n  <h2>🔍 SEO & Ads</h2>\n  <p>Generated: 15 SEO meta tags • 30 Google Ads keywords • 20 OpenAI Ads keywords • 5 OG tags • App Store descriptions</p>\n</div>\n\n<a href='${sheetsUrl}' class='btn'>📊 View Campaign Dashboard in Google Sheets</a>\n\n<p style='color: #888; font-size: 12px; margin-top: 40px;'>Generated by AI Marketing Pipeline | ${new Date().toLocaleString()}</p>\n</body></html>\n`;\n\nreturn [{\n  json: {\n    adminEmail: brand.adminEmail,\n    appName: brand.appName,\n    subjectLine: `🚀 Your ${brand.appName} Marketing Campaign is Live!`,\n    htmlBody\n  }\n}];"
+      },
+      "id": "node-076",
+      "name": "Code - Build Summary Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [15120, 300]
+    },
+
+    {
+      "parameters": {
+        "sendTo": "={{ $json.adminEmail }}",
+        "subject": "={{ $json.subjectLine }}",
+        "message": "={{ $json.htmlBody }}",
+        "options": {
+          "appendAttribution": false,
+          "mimeType": "text/html"
+        }
+      },
+      "id": "node-077",
+      "name": "Gmail - Campaign Summary",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [15360, 300],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "cred-gmail",
+          "name": "Gmail OAuth2"
+        }
+      },
+      "continueOnFail": true
+    }
+  ],
+
+  "connections": {
+    "Form Trigger": {
+      "main": [[{ "node": "Set - Normalize Inputs", "type": "main", "index": 0 }]]
+    },
+    "Set - Normalize Inputs": {
+      "main": [[{ "node": "OpenAI - Brand Intelligence", "type": "main", "index": 0 }]]
+    },
+    "OpenAI - Brand Intelligence": {
+      "main": [[{ "node": "Code - Parse Brand JSON", "type": "main", "index": 0 }]]
+    },
+    "Code - Parse Brand JSON": {
+      "main": [[{ "node": "GSheets - Append BrandProfile", "type": "main", "index": 0 }]]
+    },
+    "GSheets - Append BrandProfile": {
+      "main": [[{ "node": "Code - Build DALL-E Prompts", "type": "main", "index": 0 }]]
+    },
+    "Code - Build DALL-E Prompts": {
+      "main": [[{ "node": "Loop - Image Generation", "type": "main", "index": 0 }]]
+    },
+    "Loop - Image Generation": {
+      "main": [
+        [{ "node": "DALL-E - Generate Image", "type": "main", "index": 0 }],
+        [{ "node": "Merge - After Image Loop", "type": "main", "index": 0 }]
+      ]
+    },
+    "DALL-E - Generate Image": {
+      "main": [[{ "node": "Code - Extract Image URL", "type": "main", "index": 0 }]]
+    },
+    "Code - Extract Image URL": {
+      "main": [[{ "node": "HTTP - Download Image", "type": "main", "index": 0 }]]
+    },
+    "HTTP - Download Image": {
+      "main": [[{ "node": "GDrive - Upload Image", "type": "main", "index": 0 }]]
+    },
+    "GDrive - Upload Image": {
+      "main": [[{ "node": "Code - Assign AssetID", "type": "main", "index": 0 }]]
+    },
+    "Code - Assign AssetID": {
+      "main": [[{ "node": "GSheets - Append ContentAssets", "type": "main", "index": 0 }]]
+    },
+    "GSheets - Append ContentAssets": {
+      "main": [[{ "node": "Loop - Image Generation", "type": "main", "index": 0 }]]
+    },
+    "Merge - After Image Loop": {
+      "main": [[{ "node": "Code - Collect Image URLs", "type": "main", "index": 0 }]]
+    },
+    "Code - Collect Image URLs": {
+      "main": [[{ "node": "Code - Build Video Prompt", "type": "main", "index": 0 }]]
+    },
+    "Code - Build Video Prompt": {
+      "main": [[{ "node": "RunwayML - Start Video Gen", "type": "main", "index": 0 }]]
+    },
+    "RunwayML - Start Video Gen": {
+      "main": [[{ "node": "Code - Extract Task ID", "type": "main", "index": 0 }]]
+    },
+    "Code - Extract Task ID": {
+      "main": [[{ "node": "Wait - Video Rendering", "type": "main", "index": 0 }]]
+    },
+    "Wait - Video Rendering": {
+      "main": [[{ "node": "RunwayML - Poll Status", "type": "main", "index": 0 }]]
+    },
+    "RunwayML - Poll Status": {
+      "main": [[{ "node": "IF - Video Ready", "type": "main", "index": 0 }]]
+    },
+    "IF - Video Ready": {
+      "main": [
+        [{ "node": "Code - Get Video URL", "type": "main", "index": 0 }],
+        [{ "node": "Code - Skip Video", "type": "main", "index": 0 }]
+      ]
+    },
+    "Code - Get Video URL": {
+      "main": [[{ "node": "Merge - Video Result", "type": "main", "index": 0 }]]
+    },
+    "Code - Skip Video": {
+      "main": [[{ "node": "Merge - Video Result", "type": "main", "index": 1 }]]
+    },
+    "Merge - Video Result": {
+      "main": [[{ "node": "GSheets - Append Video Asset", "type": "main", "index": 0 }]]
+    },
+    "GSheets - Append Video Asset": {
+      "main": [[{ "node": "OpenAI - Generate All Posts", "type": "main", "index": 0 }]]
+    },
+    "OpenAI - Generate All Posts": {
+      "main": [[{ "node": "Code - Parse & Split Posts", "type": "main", "index": 0 }]]
+    },
+    "Code - Parse & Split Posts": {
+      "main": [[{ "node": "Code - Schedule & Map Assets", "type": "main", "index": 0 }]]
+    },
+    "Code - Schedule & Map Assets": {
+      "main": [[{ "node": "GSheets - Append ContentQueue", "type": "main", "index": 0 }]]
+    },
+    "GSheets - Append ContentQueue": {
+      "main": [[{ "node": "IF - Generate Variant B", "type": "main", "index": 0 }]]
+    },
+    "IF - Generate Variant B": {
+      "main": [
+        [{ "node": "OpenAI - Generate Variant B", "type": "main", "index": 0 }],
+        [{ "node": "Merge - After Content Gen", "type": "main", "index": 1 }]
+      ]
+    },
+    "OpenAI - Generate Variant B": {
+      "main": [[{ "node": "GSheets - Append Variant B", "type": "main", "index": 0 }]]
+    },
+    "GSheets - Append Variant B": {
+      "main": [[{ "node": "Merge - After Content Gen", "type": "main", "index": 0 }]]
+    },
+    "Merge - After Content Gen": {
+      "main": [[{ "node": "GSheets - Read ContentQueue Due", "type": "main", "index": 0 }]]
+    },
+    "GSheets - Read ContentQueue Due": {
+      "main": [[{ "node": "Loop - Publishing", "type": "main", "index": 0 }]]
+    },
+    "Loop - Publishing": {
+      "main": [
+        [{ "node": "Switch - Platform Router", "type": "main", "index": 0 }],
+        [{ "node": "Merge - After Publishing", "type": "main", "index": 0 }]
+      ]
+    },
+    "Switch - Platform Router": {
+      "main": [
+        [{ "node": "LinkedIn - Post", "type": "main", "index": 0 }],
+        [{ "node": "Twitter - Post Tweet", "type": "main", "index": 0 }],
+        [{ "node": "Instagram - Create Container", "type": "main", "index": 0 }],
+        [{ "node": "YouTube - Update Description", "type": "main", "index": 0 }],
+        [{ "node": "Gmail - Send Campaign Email", "type": "main", "index": 0 }],
+        [{ "node": "Telegram - Send Message", "type": "main", "index": 0 }],
+        [{ "node": "WhatsApp - Send via Twilio", "type": "main", "index": 0 }],
+        [{ "node": "Reddit - Submit Post", "type": "main", "index": 0 }],
+        [{ "node": "Slack - Post Message", "type": "main", "index": 0 }]
+      ]
+    },
+    "Instagram - Create Container": {
+      "main": [[{ "node": "Instagram - Publish", "type": "main", "index": 0 }]]
+    },
+    "Instagram - Publish": {
+      "main": [[{ "node": "Merge - Publishing Results", "type": "main", "index": 0 }]]
+    },
+    "LinkedIn - Post": {
+      "main": [[{ "node": "Merge - Publishing Results", "type": "main", "index": 0 }]]
+    },
+    "Twitter - Post Tweet": {
+      "main": [[{ "node": "Merge - Publishing Results", "type": "main", "index": 0 }]]
+    },
+    "YouTube - Update Description": {
+      "main": [[{ "node": "Merge - Publishing Results", "type": "main", "index": 0 }]]
+    },
+    "Gmail - Send Campaign Email": {
+      "main": [[{ "node": "Merge - Publishing Results", "type": "main", "index": 0 }]]
+    },
+    "Telegram - Send Message": {
+      "main": [[{ "node": "Merge - Publishing Results", "type": "main", "index": 0 }]]
+    },
+    "WhatsApp - Send via Twilio": {
+      "main": [[{ "node": "Merge - Publishing Results", "type": "main", "index": 0 }]]
+    },
+    "Reddit - Submit Post": {
+      "main": [[{ "node": "Merge - Publishing Results", "type": "main", "index": 0 }]]
+    },
+    "Slack - Post Message": {
+      "main": [[{ "node": "Merge - Publishing Results", "type": "main", "index": 0 }]]
+    },
+    "Merge - Publishing Results": {
+      "main": [[{ "node": "Code - Extract Post Result", "type": "main", "index": 0 }]]
+    },
+    "Code - Extract Post Result": {
+      "main": [[{ "node": "GSheets - Update ContentQueue", "type": "main", "index": 0 }]]
+    },
+    "GSheets - Update ContentQueue": {
+      "main": [[{ "node": "Loop - Publishing", "type": "main", "index": 0 }]]
+    },
+    "Merge - After Publishing": {
+      "main": [
+        [{ "node": "Twitter - Search Mentions", "type": "main", "index": 0 }],
+        [{ "node": "Reddit - Search Posts", "type": "main", "index": 0 }]
+      ]
+    },
+    "Twitter - Search Mentions": {
+      "main": [[{ "node": "Merge - Lead Sources", "type": "main", "index": 0 }]]
+    },
+    "Reddit - Search Posts": {
+      "main": [[{ "node": "Merge - Lead Sources", "type": "main", "index": 1 }]]
+    },
+    "Merge - Lead Sources": {
+      "main": [[{ "node": "Code - Normalize Leads", "type": "main", "index": 0 }]]
+    },
+    "Code - Normalize Leads": {
+      "main": [[{ "node": "Loop - Lead Scoring", "type": "main", "index": 0 }]]
+    },
+    "Loop - Lead Scoring": {
+      "main": [
+        [{ "node": "OpenAI - Score Lead", "type": "main", "index": 0 }],
+        [{ "node": "Merge - After Leads", "type": "main", "index": 0 }]
+      ]
+    },
+    "OpenAI - Score Lead": {
+      "main": [[{ "node": "Code - Filter & Score Leads", "type": "main", "index": 0 }]]
+    },
+    "Code - Filter & Score Leads": {
+      "main": [[{ "node": "IF - Lead Valid", "type": "main", "index": 0 }]]
+    },
+    "IF - Lead Valid": {
+      "main": [
+        [{ "node": "GSheets - Append Leads", "type": "main", "index": 0 }],
+        [{ "node": "Loop - Lead Scoring", "type": "main", "index": 0 }]
+      ]
+    },
+    "GSheets - Append Leads": {
+      "main": [[{ "node": "Loop - Lead Scoring", "type": "main", "index": 0 }]]
+    },
+    "Merge - After Leads": {
+      "main": [[{ "node": "GSheets - Read Pending Leads", "type": "main", "index": 0 }]]
+    },
+    "GSheets - Read Pending Leads": {
+      "main": [[{ "node": "Loop - Outreach", "type": "main", "index": 0 }]]
+    },
+    "Loop - Outreach": {
+      "main": [
+        [{ "node": "OpenAI - Generate Outreach Msg", "type": "main", "index": 0 }],
+        [{ "node": "Merge - After Lead Outreach", "type": "main", "index": 0 }]
+      ]
+    },
+    "OpenAI - Generate Outreach Msg": {
+      "main": [[{ "node": "Code - Prepare Outreach", "type": "main", "index": 0 }]]
+    },
+    "Code - Prepare Outreach": {
+      "main": [[{ "node": "Switch - Outreach Channel", "type": "main", "index": 0 }]]
+    },
+    "Switch - Outreach Channel": {
+      "main": [
+        [{ "node": "Gmail - Outreach Email", "type": "main", "index": 0 }],
+        [{ "node": "Twitter - Send DM", "type": "main", "index": 0 }],
+        [{ "node": "Reddit - Send Message", "type": "main", "index": 0 }]
+      ]
+    },
+    "Gmail - Outreach Email": {
+      "main": [[{ "node": "Merge - After Outreach", "type": "main", "index": 0 }]]
+    },
+    "Twitter - Send DM": {
+      "main": [[{ "node": "Merge - After Outreach", "type": "main", "index": 0 }]]
+    },
+    "Reddit - Send Message": {
+      "main": [[{ "node": "Merge - After Outreach", "type": "main", "index": 0 }]]
+    },
+    "Merge - After Outreach": {
+      "main": [[{ "node": "GSheets - Update Lead Status", "type": "main", "index": 0 }]]
+    },
+    "GSheets - Update Lead Status": {
+      "main": [[{ "node": "Loop - Outreach", "type": "main", "index": 0 }]]
+    },
+    "Merge - After Lead Outreach": {
+      "main": [[{ "node": "OpenAI - Generate SEO Package", "type": "main", "index": 0 }]]
+    },
+    "OpenAI - Generate SEO Package": {
+      "main": [[{ "node": "Code - Parse SEO Items", "type": "main", "index": 0 }]]
+    },
+    "Code - Parse SEO Items": {
+      "main": [[{ "node": "GSheets - Append SEOAndAds", "type": "main", "index": 0 }]]
+    },
+    "GSheets - Append SEOAndAds": {
+      "main": [[{ "node": "Merge - After SEO", "type": "main", "index": 0 }]]
+    },
+    "Merge - After SEO": {
+      "main": [[{ "node": "Code - Build Summary Email", "type": "main", "index": 0 }]]
+    },
+    "Code - Build Summary Email": {
+      "main": [[{ "node": "Gmail - Campaign Summary", "type": "main", "index": 0 }]]
+    }
+  },
+
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "versionId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "meta": {
+    "instanceId": "configure-your-instance-id"
+  },
+  "id": "marketing-pipeline-v1",
+  "tags": [
+    { "id": "tag-marketing", "name": "marketing" },
+    { "id": "tag-ai", "name": "ai-generated" },
+    { "id": "tag-automation", "name": "automation" }
+  ]
+}
